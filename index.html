@@ -1485,5 +1485,116 @@ function loadPortrait(event) {
 
 
 
+
+<script id="shinobi-character-autosave">
+(() => {
+  const STORAGE_KEY = 'shinobiCharacterSheet';
+  const byId = id => document.getElementById(id);
+
+  function controlsSnapshot() {
+    return Array.from(document.querySelectorAll('input:not([type="file"]), select, textarea'))
+      .map((el, index) => ({
+        index,
+        id: el.id || '',
+        type: el.type || el.tagName.toLowerCase(),
+        value: el.value,
+        checked: el.type === 'checkbox' ? el.checked : undefined,
+        disabled: !!el.disabled,
+        className: el.className || '',
+        ariaLabel: el.getAttribute('aria-label') || '',
+        dataset: { ...el.dataset }
+      }));
+  }
+
+  function saveCharacter() {
+    try {
+      const portrait = byId('portraitImage');
+      const path = document.querySelector('.path.sabre');
+      const data = {
+        controls: controlsSnapshot(),
+        disciplines: Array.from(document.querySelectorAll('.discipline-select')).map(s => s.value),
+        mastery: path?.dataset.mastery || '',
+        portrait: portrait?.src && !portrait.src.startsWith('') ? portrait.src : (portrait?.getAttribute('src') || ''),
+        portraitVisible: portrait ? getComputedStyle(portrait).display !== 'none' : false
+      };
+      if (portrait?.src && portrait.src.startsWith('data:')) data.portrait = portrait.src;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (error) {
+      console.warn('Sauvegarde de la fiche impossible :', error);
+    }
+  }
+
+  function restoreCharacter() {
+    let data;
+    try {
+      data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    } catch {
+      return;
+    }
+    if (!data) return;
+
+    // Rebuild the dynamic discipline rows before restoring their selections.
+    const list = byId('disciplineList');
+    if (list && Array.isArray(data.disciplines) && data.disciplines.length) {
+      list.innerHTML = '';
+      data.disciplines.forEach(value => addDisciplineRow(value || ''));
+    }
+
+    // Restore form controls by their stable id when possible, otherwise by order.
+    const controls = Array.from(document.querySelectorAll('input:not([type="file"]), select, textarea'));
+    (data.controls || []).forEach(saved => {
+      let el = saved.id ? byId(saved.id) : null;
+      if (!el) el = controls[saved.index];
+      if (!el) return;
+      if (el.type === 'checkbox') el.checked = !!saved.checked;
+      else if (saved.value !== undefined) el.value = saved.value;
+      if (el.classList.contains('vital-box')) {
+        el.disabled = !!saved.disabled;
+        if (saved.className) el.className = saved.className;
+        if (saved.ariaLabel) el.setAttribute('aria-label', saved.ariaLabel);
+      }
+      if (saved.dataset) Object.entries(saved.dataset).forEach(([key, value]) => { el.dataset[key] = value; });
+    });
+
+    const path = document.querySelector('.path.sabre');
+    if (path && data.mastery) {
+      path.dataset.mastery = data.mastery;
+      const display = byId('sabreMasteryDisplay');
+      if (display) display.textContent = 'Maîtrise : ' + data.mastery;
+      const button = byId('sabreMasteryButton');
+      if (button) button.style.display = 'none';
+      const area = byId('sabreMasteryArea');
+      if (area) area.style.display = 'block';
+      if (data.mastery === 'Tempête de lame' && typeof addMasteryDiscipline === 'function') {
+        const exists = Array.from(document.querySelectorAll('.discipline-select')).some(s => s.value === 'Tempête de lames');
+        if (!exists) addMasteryDiscipline();
+      }
+    }
+
+    const portrait = byId('portraitImage');
+    const placeholder = document.querySelector('.portrait span');
+    if (portrait && data.portrait && data.portrait.startsWith('data:')) {
+      portrait.src = data.portrait;
+      portrait.style.display = 'block';
+      if (placeholder) placeholder.style.display = 'none';
+    }
+
+    // Keep background/cover selectors aligned with the restored choices.
+    ['familyBackground', 'coverIdentity'].forEach(id => {
+      const el = byId(id);
+      if (el) el.dataset.confirmedValue = el.value;
+    });
+  }
+
+  // Restore after the page's own initialization has created its dynamic controls.
+  restoreCharacter();
+
+  document.addEventListener('input', saveCharacter);
+  document.addEventListener('change', saveCharacter);
+  window.addEventListener('beforeunload', saveCharacter);
+  window.saveShinobiCharacter = saveCharacter;
+})();
+</script>
+
 </body>
 </html>
