@@ -227,9 +227,10 @@
   }
 
   .dice-display {
+    position: relative;
     margin: 0 0 22px 0;
     border: 1px solid #776f61;
-    padding: 14px 18px;
+    padding: 18px 18px 14px;
     min-height: 82px;
     background: #e9e4d5;
     display: flex;
@@ -283,6 +284,26 @@
   }
 
   .discipline-select-wrap,
+  .kenjutsu-roll-button {
+    margin-top: 8px;
+    padding: 6px 12px;
+    border: 1px solid #776f61;
+    border-radius: 3px;
+    background: #e9e4d5;
+    color: #171614;
+    font: bold 13px Georgia, "Times New Roman", serif;
+    cursor: pointer;
+  }
+
+  .kenjutsu-roll-button:hover {
+    background: #741f1f;
+  }
+
+  .second-soi-levels { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; font-style: normal; }
+  .second-soi-level { display: flex; align-items: flex-start; gap: 7px; color: #777064; opacity: .58; }
+  .second-soi-level.acquired { color: #25221d; opacity: 1; font-weight: bold; }
+  .second-soi-level input { margin-top: 3px; accent-color: #5b1717; }
+
   .discipline-explanation {
     min-height: 42px;
     border: 1px solid #aaa28f;
@@ -298,11 +319,15 @@
   .discipline-select {
     width: 100%;
     border: 0;
-    background: transparent;
+    background: #e9e4d5;
     color: #171614;
-    font: 16px Georgia, \"Times New Roman\", serif;
+    font: 16px Georgia, "Times New Roman", serif;
     outline: none;
     cursor: pointer;
+  }
+  .discipline-select option {
+    background: #e9e4d5;
+    color: #171614;
   }
 
   .discipline-add {
@@ -321,7 +346,10 @@
 
   .discipline-explanation {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    white-space: pre-line;
     padding: 7px 11px;
     color: #39352e;
     font-size: 14px;
@@ -415,11 +443,44 @@
     }
   }
 
+  .quick-dice-controls {
+    position: absolute;
+    top: 5px;
+    left: 8px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .quick-dice-button {
+    min-width: 25px;
+    padding: 2px 5px;
+    border: 1px solid #a69d8a;
+    border-radius: 2px;
+    background: #ddd6c3;
+    color: #514b40;
+    font: bold 10px Georgia, "Times New Roman", serif;
+    cursor: pointer;
+    opacity: .78;
+  }
+
+  .quick-dice-button:hover {
+    background: #c1b69e;
+    opacity: 1;
+  }
+
   #diceResult {
     font-size: 27px;
     font-weight: bold;
     min-width: 180px;
     text-align: center;
+  }
+
+  @media (max-width: 650px) {
+    .dice-display { flex-wrap: wrap; gap: 10px; }
+    .quick-dice-controls { top: 5px; left: 8px; }
+    .dice-display > div:last-child { width: 100%; }
   }
 
 
@@ -851,6 +912,11 @@
       Dernier lancer
       <span id="lastSkill">—</span>
     </div>
+    <div class="quick-dice-controls" aria-label="Lancer rapide de dés">
+      <button type="button" class="quick-dice-button" onclick="rollQuickDice(1)" title="Lancer 1 dé">1D</button>
+      <button type="button" class="quick-dice-button" onclick="rollQuickDice(2)" title="Lancer 2 dés">2D</button>
+      <button type="button" class="quick-dice-button" onclick="rollQuickDice(3)" title="Lancer 3 dés">3D</button>
+    </div>
     <div>
       <div id="diceResult">—</div>
       <div id="determinationNotice" class="determination-notice" style="display:none;"></div>
@@ -1172,6 +1238,10 @@ function formatDice(results, kept) {
   }).join(' &nbsp;&nbsp; ');
 }
 
+function rollQuickDice(diceCount) {
+  showRoll('Lancer libre — ' + diceCount + 'd6', diceCount, false);
+}
+
 function showRoll(skillName, diceCount, determination) {
   const results = [];
 
@@ -1219,6 +1289,46 @@ function roll(skillName, button) {
   showRoll(skillName, dice, determination);
 }
 
+function rollKenjutsu() {
+  let dice = 2; // Base : 2d6.
+  if (hasSkill('Lames')) dice += 1;
+  if (hasPathMastery(document.querySelector('.path.sabre'))) dice += 1;
+
+  // Une Détermination cochée ajoute 1d6 à ce lancer uniquement.
+  const determination = getDeterminationBonus();
+  if (determination) dice += 1;
+
+  showRoll('Test de Kenjutsu', dice, determination);
+}
+
+function rollOnshinjutsu() {
+  // Base : 2d6 ; la compétence Déguisement acquise ajoute 1d6.
+  let dice = hasSkill('Déguisement') ? 3 : 2;
+  const determination = getDeterminationBonus();
+  if (determination) dice += 1;
+  showRoll('Test de Déguisement — Onshinjutsu', dice, determination);
+}
+
+function rollFantomeSilencieux() {
+  let dice = hasSkill('Furtivité') ? 3 : 2;
+  const shadowPath = Array.from(document.querySelectorAll('.path')).find(path => {
+    const title = path.querySelector('.path-title');
+    return title && title.textContent.trim() === 'Voie des Ombres';
+  });
+  if (hasPathMastery(shadowPath)) dice = 4;
+  const determination = getDeterminationBonus();
+  if (determination) dice += 1;
+  showRoll('Mouvements silencieux — Fantôme silencieux', dice, determination);
+}
+
+function rollShurikenjutsu() {
+  // Base : 2d6 ; la compétence Tir acquise ajoute 1d6.
+  let dice = hasSkill('Tir') ? 3 : 2;
+  const determination = getDeterminationBonus();
+  if (determination) dice += 1;
+  showRoll('Test de lancer de shuriken — Shurikenjutsu', dice, determination);
+}
+
 function checkSabreMastery() {
   const path = document.querySelector('.path.sabre');
   if (!path || path.dataset.mastery) return;
@@ -1250,7 +1360,6 @@ function unlockVital(type) {
 const disciplineRequirements = {
   'Shimejutsu': 'Chaînes & Cordes',
   'Shōtenjutsu': 'Agilité',
-  'Onshinjutsu': 'Furtivité',
   'Kishajutsu': 'Tir'
 };
 
@@ -1261,33 +1370,61 @@ function hasSkill(skillName) {
   });
 }
 
+const disciplineTypes = {
+  'Yūgei': 'Actif',
+  'Hōjōjutsu': 'Actif',
+  'Shinobi-iri': 'Passif',
+  'Taijutsu': 'Actif',
+  'Shurikenjutsu': 'Hybride',
+  'Shinobi Kenjutsu': 'Hybride',
+  'Suitonjutsu': 'Passif',
+  'Shimejutsu': 'Passif',
+  'Shōtenjutsu': 'Passif',
+  'Onshinjutsu': 'Passif',
+  'Kishajutsu': 'Passif',
+  'Fukiyajutsu': 'Actif',
+  'Kyūshōjutsu': 'Passif',
+  'Second Soi': 'Actif',
+  'Invisibilité': 'Actif',
+  'Œil d’Oni': 'Actif',
+  'Fléchettes buccales': 'Actif',
+  'Prestidigitation': 'Actif',
+  'Fantôme silencieux': 'Passif',
+  'Oreille vibratoire': 'Actif',
+  'À travers le voile': 'Passif',
+  'Présence effacée': 'Actif',
+  'Tempête de lames': 'Actif'
+};
+
+function getDisciplineExplanation(name) {
+  if (!name || !disciplineCatalog[name]) return 'Choisissez une discipline pour afficher son explication.';
+  return disciplineCatalog[name] + '\nType : ' + (disciplineTypes[name] || 'À définir');
+}
+
 const disciplineCatalog = {
-  'Yūgei': 'Arts et compétences permettant de se fondre dans la société.',
-  'Hōjōjutsu': 'Techniques de cordes, ligotage et capture.',
-  'Shinobi-iri': 'Techniques d’infiltration et de déplacement furtif.',
-  'Taijutsu': 'Maîtrise des combats à mains nues.',
-  'Shurikenjutsu': 'Maîtrise des armes de lancer.',
-  'Shinobi Kenjutsu': 'Maîtrise du sabre par le shinobi.',
-  'Suitonjutsu': 'Techniques permettant de se déplacer ou de combattre dans l’eau.',
-  'Shimejutsu': 'Techniques d’étranglement et de constriction.',
-  'Shōtenjutsu': 'Techniques d’escalade et de franchissement.',
-  'Onshinjutsu': 'Techniques de dissimulation et de camouflage.',
-  'Kishajutsu': 'Techniques de tir à l’arc à cheval.',
-  'Fukiyajutsu': 'Utilisation de la sarbacane et des fléchettes.',
-  'Genjutsu': 'Techniques d’illusion et de tromperie.',
-  'Second Soi': 'Créer un leurre.',
-  'Invisibilité': 'Disparaître quelques instants.',
-  'Œil d’Oni': 'Endormir quelques minutes.',
-  'Maîtrise du combat à mains nues': 'Ajout 1d6 lors d’un combat.',
-  'Fléchettes surprises': 'Sarbacane et fléchettes buccales.',
-  'Kyushojutsu - maîtrise des points faibles': 'Maîtrise des points faibles.',
-  'Prestidigitation': 'Petits tours et manipulations destinés à distraire ou tromper.',
-  'Fantôme silencieux': 'Se déplacer sans faire de bruit.',
-  'Oreille vibratoire': 'Ouïe exceptionnelle.',
-  'À travers le voile': 'Détecter l’invisible.',
-  'Présence effacée': 'Les gens ne vous remarquent pas.',
-  'Tempête de lames': 'Discipline débloquée par la Maîtrise « Tempête de lame ».',
-  '': ''
+  'Yūgei': 'Actif — Coût : 1 point de Détermination. Permet de faire illusion et de se fondre dans un milieu social, notamment auprès de l’élite, grâce à l’étiquette, aux arts et aux codes sociaux. Durée : 1 scène.',
+  'Hōjōjutsu': 'Actif — Coût : 1 point de Détermination. Permet d’attraper l’adversaire avec une corde et de l’immobiliser sans lui infliger de dégâts.',
+  'Shinobi-iri': 'Passif — +1d6 aux tests de déplacement furtif.',
+  'Taijutsu': 'Actif — Coût : 1 point de Détermination. Lors d’une attaque à mains nues, permet de paralyser un membre de l’adversaire.',
+  'Shurikenjutsu': 'Hybride — Passif : +1d6 au lancer de shuriken, en plus des dés accordés par la compétence Tir. Actif : dépenser 1 point de Détermination pour lancer discrètement un shuriken qui fait perdre 1 dé de combat à l’adversaire pour le reste du round en cours.',
+  'Shinobi Kenjutsu': 'Hybride — Passif : +1d6 au combat avec un ninjatō uniquement. Actif : dépenser 1 point de Détermination pour effectuer une attaque automatique.',
+  'Suitonjutsu': 'Passif — +1d6 aux tests de déplacement et de combat dans l’eau.',
+  'Shimejutsu': 'Passif — Permet d’étrangler une cible par surprise. Le joueur choisit si la cible est neutralisée ou tuée.',
+  'Shōtenjutsu': 'Passif — +1d6 aux tests de mouvements d’escalade.',
+  'Onshinjutsu': 'Passif — +1d6 aux tests de Déguisement. Le bouton de lancer effectue 2d6 sans la compétence Déguisement, ou 3d6 si elle est acquise. Un point de Détermination peut être dépensé pour ajouter 1d6.',
+  'Kishajutsu': 'Passif — +1d6 aux tests de combat et de tir à l’arc lorsque le personnage est à cheval.',
+  'Fukiyajutsu': 'Actif — Permet d’utiliser une sarbacane et des fléchettes enduites d’un poison neutralisant. Coût : 1 point de Détermination par cible pour lancer discrètement une fléchette.',
+  'Kyūshōjutsu': 'Passif — Inflige 1 point de dégât supplémentaire lors d’une attaque à mains nues.',
+  'Second Soi': 'Actif — Niveau I : double illusoire immobile pendant 1 minute ou double en mouvement pendant 1 round. Niveau II : double immobile pendant 5 minutes ou double en mouvement pendant 1 minute. Niveau III : double immobile pendant 10 minutes ou double capable de se déplacer et de combattre pendant 5 minutes.',
+  'Invisibilité': 'Actif — Niveau I : invisible pendant 1 round. Niveau II : invisible pendant 1 minute. Niveau III : invisible pendant 5 minutes.',
+  'Œil d’Oni': 'Actif — Le personnage doit pouvoir fixer sa cible dans les yeux. Niveau I : endort un PNJ sans nom hors combat pendant quelques minutes. Niveau II : endort un PNJ sans nom en combat ou un PNJ important hors combat pendant quelques minutes. Niveau III : endort un PNJ sans nom pendant plusieurs heures ou un PNJ important en combat pendant plusieurs minutes. Résistance : un PNJ peut résister en obtenant un 6 sur 1d6 ; un PNJ plus important lance davantage de d6.',
+  'Fléchettes buccales': 'Actif — Le personnage projette depuis sa bouche une fléchette empoisonnée vers le visage de sa cible. Coût : 1 point de Détermination en combat, 2 points hors combat. Utilisable uniquement contre une cible qui ne porte pas d’armure.',
+  'Prestidigitation': 'Actif — Coût : 1 point de Détermination. Permet de subtiliser discrètement un objet de la taille d’un poing, sans que personne ne s’en aperçoive.',
+  'Fantôme silencieux': 'Passif — Ajoute +1d6 aux tests de mouvements silencieux. Le bouton de lancer effectue 2d6 sans la compétence Furtivité, 3d6 avec Furtivité et 4d6 avec la Maîtrise de la Voie des Ombres. La Détermination peut être dépensée pour ajouter +1d6 par point.',
+  'Oreille vibratoire': 'Active — Niveau I : détecte les mouvements dans un rayon de 5 mètres, même à travers des parois épaisses. Niveau II : rayon de 10 mètres ; détecte aussi la respiration et les battements cardiaques. Le personnage peut déterminer le nombre de personnes présentes et ce qu’elles font. Niveau III : même capacité dans un rayon de 50 mètres.',
+  'À travers le voile': 'Passif — Permet de contrer les effets de Second Soi et de repérer les adversaires utilisant Invisibilité.',
+  'Présence effacée': 'Actif — Coût : 1 point de Détermination. Le personnage devient insignifiant aux yeux des autres, comme s’il faisait partie des meubles. L’effet ne fonctionne que dans la pièce où il se trouve et dure au maximum 1 journée. Il prend immédiatement fin si le personnage parle ou attaque quelqu’un.',
+  'Tempête de lames': 'Discipline débloquée par la Maîtrise « Tempête de lame ».'
 };
 
 function disciplineOptions(selected = '', includeMastery = false, disabledNames = []) {
@@ -1312,10 +1449,91 @@ function getSelectedDisciplines(excludeSelect = null) {
     .filter(Boolean);
 }
 
+function appendSecondSoiLevels(explanation) {
+  const levels = [
+    'Niveau I — Créer un double illusoire pour 1 round.',
+    'Niveau II — Créer un double illusoire capable de se déplacer pendant 1 minute.',
+    'Niveau III — Créer un double illusoire capable de se déplacer et de combattre pendant 5 minutes.'
+  ];
+  const wrapper = document.createElement('div');
+  wrapper.className = 'second-soi-levels';
+  levels.forEach((description, index) => {
+    const label = document.createElement('label');
+    label.className = 'second-soi-level';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.setAttribute('aria-label', 'Niveau ' + (index + 1) + ' de Second Soi acquis');
+    const text = document.createElement('span');
+    text.textContent = description;
+    checkbox.addEventListener('change', () => {
+      label.classList.toggle('acquired', checkbox.checked);
+    });
+    label.append(checkbox, text);
+    wrapper.appendChild(label);
+  });
+  explanation.appendChild(wrapper);
+}
+
+function appendInvisibilityLevels(explanation) {
+  const levels = [
+    'Niveau I — Le personnage devient invisible pendant 1 round.',
+    'Niveau II — Le personnage devient invisible pendant 1 minute.',
+    'Niveau III — Le personnage devient invisible pendant 5 minutes.'
+  ];
+  const wrapper = document.createElement('div');
+  wrapper.className = 'second-soi-levels';
+  levels.forEach((description, index) => {
+    const label = document.createElement('label');
+    label.className = 'second-soi-level';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.setAttribute('aria-label', 'Niveau ' + (index + 1) + ' d’Invisibilité acquis');
+    const text = document.createElement('span');
+    text.textContent = description;
+    checkbox.addEventListener('change', () => label.classList.toggle('acquired', checkbox.checked));
+    label.append(checkbox, text);
+    wrapper.appendChild(label);
+  });
+  explanation.appendChild(wrapper);
+}
+
 function updateDisciplineRow(row) {
   const select = row.querySelector('.discipline-select');
   const explanation = row.querySelector('.discipline-explanation');
-  explanation.textContent = disciplineCatalog[select.value] || 'Choisissez une discipline pour afficher son explication.';
+  explanation.textContent = getDisciplineExplanation(select.value);
+  if (select.value === 'Shinobi Kenjutsu') {
+    const rollButton = document.createElement('button');
+    rollButton.type = 'button';
+    rollButton.className = 'kenjutsu-roll-button';
+    rollButton.textContent = 'Dés de combat';
+    rollButton.addEventListener('click', rollKenjutsu);
+    explanation.appendChild(rollButton);
+  } else if (select.value === 'Onshinjutsu') {
+    const rollButton = document.createElement('button');
+    rollButton.type = 'button';
+    rollButton.className = 'kenjutsu-roll-button';
+    rollButton.textContent = 'Lancer Déguisement';
+    rollButton.addEventListener('click', rollOnshinjutsu);
+    explanation.appendChild(rollButton);
+  } else if (select.value === 'Second Soi') {
+    appendSecondSoiLevels(explanation);
+  } else if (select.value === 'Invisibilité') {
+    appendInvisibilityLevels(explanation);
+  } else if (select.value === 'Fantôme silencieux') {
+    const rollButton = document.createElement('button');
+    rollButton.type = 'button';
+    rollButton.className = 'kenjutsu-roll-button';
+    rollButton.textContent = 'Lancer mouvement silencieux';
+    rollButton.addEventListener('click', rollFantomeSilencieux);
+    explanation.appendChild(rollButton);
+  } else if (select.value === 'Shurikenjutsu') {
+    const rollButton = document.createElement('button');
+    rollButton.type = 'button';
+    rollButton.className = 'kenjutsu-roll-button';
+    rollButton.textContent = 'Lancer Shuriken';
+    rollButton.addEventListener('click', rollShurikenjutsu);
+    explanation.appendChild(rollButton);
+  }
   refreshDisciplineOptions();
 }
 
@@ -1353,7 +1571,40 @@ function refreshDisciplineOptions() {
     }
     const row = select.closest('.discipline-row');
     const explanation = row.querySelector('.discipline-explanation');
-    explanation.textContent = disciplineCatalog[select.value] || 'Choisissez une discipline pour afficher son explication.';
+    explanation.textContent = getDisciplineExplanation(select.value);
+    if (select.value === 'Shinobi Kenjutsu') {
+      const rollButton = document.createElement('button');
+      rollButton.type = 'button';
+      rollButton.className = 'kenjutsu-roll-button';
+      rollButton.textContent = 'Dés de combat';
+      rollButton.addEventListener('click', rollKenjutsu);
+      explanation.appendChild(rollButton);
+    } else if (select.value === 'Onshinjutsu') {
+      const rollButton = document.createElement('button');
+      rollButton.type = 'button';
+      rollButton.className = 'kenjutsu-roll-button';
+      rollButton.textContent = 'Lancer Déguisement';
+      rollButton.addEventListener('click', rollOnshinjutsu);
+      explanation.appendChild(rollButton);
+    } else if (select.value === 'Second Soi') {
+      appendSecondSoiLevels(explanation);
+    } else if (select.value === 'Invisibilité') {
+      appendInvisibilityLevels(explanation);
+    } else if (select.value === 'Fantôme silencieux') {
+      const rollButton = document.createElement('button');
+      rollButton.type = 'button';
+      rollButton.className = 'kenjutsu-roll-button';
+      rollButton.textContent = 'Lancer mouvement silencieux';
+      rollButton.addEventListener('click', rollFantomeSilencieux);
+      explanation.appendChild(rollButton);
+    } else if (select.value === 'Shurikenjutsu') {
+      const rollButton = document.createElement('button');
+      rollButton.type = 'button';
+      rollButton.className = 'kenjutsu-roll-button';
+      rollButton.textContent = 'Lancer Shuriken';
+      rollButton.addEventListener('click', rollShurikenjutsu);
+      explanation.appendChild(rollButton);
+    }
   });
 }
 
@@ -1371,7 +1622,7 @@ function addMasteryDiscipline() {
       </select>
     </div>
     <button type="button" class="discipline-add" title="Ajouter une discipline" aria-label="Ajouter une discipline">+</button>
-    <div class="discipline-explanation">${disciplineCatalog['Tempête de lames']}</div>`;
+    <div class="discipline-explanation">${getDisciplineExplanation('Tempête de lames')}</div>`;
   list.appendChild(row);
   row.querySelector('.discipline-select').addEventListener('change', () => updateDisciplineRow(row));
   row.querySelector('.discipline-add').addEventListener('click', () => addDisciplineRow());
